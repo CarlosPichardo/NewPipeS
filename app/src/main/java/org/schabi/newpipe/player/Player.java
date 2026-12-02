@@ -55,6 +55,9 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.media.AudioManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -175,6 +178,8 @@ public final class Player implements PlaybackListener, Listener {
 
     public static final int PLAY_PREV_ACTIVATION_LIMIT_MILLIS = 5000; // 5 seconds
     public static final int PROGRESS_LOOP_INTERVAL_MILLIS = 1000; // 1 second
+    private static final long CONTENT_VOLUME_POLL_MS = 250L;
+    private static final float MIN_CONTENT_VOLUME_GAIN = 0.001f;
 
     /*//////////////////////////////////////////////////////////////////////////
     // Other constants
@@ -210,6 +215,20 @@ public final class Player implements PlaybackListener, Listener {
 
     private ExoPlayer simpleExoPlayer;
     private AudioReactor audioReactor;
+
+    private final Handler contentVolumeHandler = new Handler(Looper.getMainLooper());
+    private boolean contentVolumeEnabled;
+    private float contentVolumeGain = 1.0f;
+
+    private final Runnable contentVolumePoll = new Runnable() {
+        @Override
+        public void run() {
+            updateContentVolumeGain();
+            if (contentVolumeEnabled) {
+                contentVolumeHandler.postDelayed(this, CONTENT_VOLUME_POLL_MS);
+            }
+        }
+    };
 
     @NonNull
     private final DefaultTrackSelector trackSelector;
@@ -618,7 +637,7 @@ public final class Player implements PlaybackListener, Listener {
 
         UIs.call(PlayerUi::initPlayback);
 
-        simpleExoPlayer.setVolume(isMuted() ? 0 : 1);
+        applyContentVolume();
         notifyQueueUpdateToListeners();
     }
 
@@ -648,6 +667,15 @@ public final class Player implements PlaybackListener, Listener {
 
         audioReactor = new AudioReactor(context, simpleExoPlayer);
 
+        contentVolumeEnabled = isTclDevice();
+        contentVolumeHandler.removeCallbacks(contentVolumePoll);
+        if (contentVolumeEnabled) {
+            updateContentVolumeGain();
+            contentVolumeHandler.postDelayed(contentVolumePoll, CONTENT_VOLUME_POLL_MS);
+        } else {
+            contentVolumeGain = 1.0f;
+        }
+
         registerBroadcastReceiver();
 
         // Setup UIs
@@ -673,6 +701,8 @@ public final class Player implements PlaybackListener, Listener {
         if (DEBUG) {
             Log.d(TAG, "destroyPlayer() called");
         }
+        contentVolumeEnabled = false;
+        contentVolumeHandler.removeCallbacks(contentVolumePoll);
         UIs.call(PlayerUi::destroyPlayer);
 
         if (!exoPlayerIsNull()) {
@@ -1335,7 +1365,7 @@ public final class Player implements PlaybackListener, Listener {
 
     public void toggleMute() {
         final boolean wasMuted = isMuted();
-        simpleExoPlayer.setVolume(wasMuted ? 1 : 0);
+        simpleExoPlayer.setVolume(wasMuted ? contentVolumeGain : 0f);
 
         // Update audio focus
         // When wasMuted is true, we want to play sound, so ExoPlayer has to handle audio focus in
@@ -1354,6 +1384,41 @@ public final class Player implements PlaybackListener, Listener {
 
     public boolean isMuted() {
         return !exoPlayerIsNull() && simpleExoPlayer.getVolume() == 0;
+    }
+
+    private void updateContentVolumeGain() {
+        if (!contentVolumeEnabled || audioReactor == null) {
+            contentVolumeGain = 1.0f;
+            return;
+        }
+
+        final int volume = audioReactor.getVolume();
+        final int max = audioReactor.getMaxVolume();
+        final float ratio = max > 0 ? (float) volume / max : 1.0f;
+        float newGain = ratio * ratio;
+        if (newGain < MIN_CONTENT_VOLUME_GAIN) {
+            newGain = MIN_CONTENT_VOLUME_GAIN;
+        }
+
+        if (Math.abs(newGain - contentVolumeGain) > 0.001f) {
+            contentVolumeGain = newGain;
+            Log.d(TAG, "ContentVolume volume=" + volume + "/" + max
+                    + " gain=" + contentVolumeGain);
+            if (!isMuted()) {
+                applyContentVolume();
+            }
+        }
+    }
+
+    private void applyContentVolume() {
+        if (!exoPlayerIsNull()) {
+            simpleExoPlayer.setVolume(contentVolumeGain);
+        }
+    }
+
+    private static boolean isTclDevice() {
+        return "TCL".equalsIgnoreCase(Build.BRAND)
+                || "TCL".equalsIgnoreCase(Build.MANUFACTURER);
     }
     //endregion
 
