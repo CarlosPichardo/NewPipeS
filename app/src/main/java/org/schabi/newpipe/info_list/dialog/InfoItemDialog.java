@@ -312,7 +312,6 @@ public final class InfoItemDialog {
          */
         public Builder addDefaultBeginningEntries() {
             addEnqueueEntriesIfNeeded();
-            addStartHereEntries();
             return this;
         }
 
@@ -322,14 +321,8 @@ public final class InfoItemDialog {
          */
         public Builder addDefaultEndEntries() {
             addAllEntries(
-                    StreamDialogDefaultEntry.DOWNLOAD,
-                    StreamDialogDefaultEntry.APPEND_PLAYLIST,
-                    StreamDialogDefaultEntry.SHARE,
-                    StreamDialogDefaultEntry.OPEN_IN_BROWSER
+                    StreamDialogDefaultEntry.APPEND_PLAYLIST
             );
-            addPlayWithKodiEntryIfNeeded();
-            addMarkAsWatchedEntryIfNeeded();
-            addEntry(StreamDialogDefaultEntry.SHOW_CHANNEL_DETAILS);
             return this;
         }
 

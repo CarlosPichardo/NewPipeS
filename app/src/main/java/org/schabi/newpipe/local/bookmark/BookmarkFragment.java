@@ -49,6 +49,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
+import io.reactivex.rxjava3.core.Flowable;
 import io.reactivex.rxjava3.disposables.CompositeDisposable;
 import io.reactivex.rxjava3.disposables.Disposable;
 
@@ -56,8 +57,11 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
         implements DebounceSavable {
 
     private static final int MINIMUM_INITIAL_DRAG_VELOCITY = 12;
+    private static final String ARG_LOCAL_ONLY = "local_only";
     @State
     Parcelable itemsListState;
+
+    private boolean localOnly;
 
     private Subscription databaseSubscription;
     private CompositeDisposable disposables = new CompositeDisposable();
@@ -74,6 +78,14 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
 
     private List<Pair<Long, LocalItem.LocalItemType>> deletedItems;
 
+    public static BookmarkFragment newInstance(final boolean localOnly) {
+        final BookmarkFragment fragment = new BookmarkFragment();
+        final Bundle args = new Bundle();
+        args.putBoolean(ARG_LOCAL_ONLY, localOnly);
+        fragment.setArguments(args);
+        return fragment;
+    }
+
     ///////////////////////////////////////////////////////////////////////////
     // Fragment LifeCycle - Creation
     ///////////////////////////////////////////////////////////////////////////
@@ -81,6 +93,9 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
     @Override
     public void onCreate(final Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (getArguments() != null) {
+            localOnly = getArguments().getBoolean(ARG_LOCAL_ONLY, false);
+        }
         if (activity == null) {
             return;
         }
@@ -102,7 +117,7 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
                              final Bundle savedInstanceState) {
 
         if (!useAsFrontPage) {
-            setTitle(activity.getString(R.string.tab_bookmarks));
+            setTitle(activity.getString(getTitleRes()));
         }
         return inflater.inflate(R.layout.fragment_bookmarks, container, false);
     }
@@ -111,8 +126,12 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
     public void onResume() {
         super.onResume();
         if (activity != null) {
-            setTitle(activity.getString(R.string.tab_bookmarks));
+            setTitle(activity.getString(getTitleRes()));
         }
+    }
+
+    private int getTitleRes() {
+        return localOnly ? R.string.playlists : R.string.tab_bookmarks;
     }
 
     ///////////////////////////////////////////////////////////////////////////
@@ -144,6 +163,9 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
                             entry.getOrderingName());
 
                 } else if (selectedItem instanceof PlaylistRemoteEntity) {
+                    if (localOnly) {
+                        return;
+                    }
                     final PlaylistRemoteEntity entry = ((PlaylistRemoteEntity) selectedItem);
                     NavigationHelper.openPlaylistFragment(
                             fragmentManager,
@@ -158,6 +180,9 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
                 if (selectedItem instanceof PlaylistMetadataEntry) {
                     showLocalDialog((PlaylistMetadataEntry) selectedItem);
                 } else if (selectedItem instanceof PlaylistRemoteEntity) {
+                    if (localOnly) {
+                        return;
+                    }
                     showRemoteDeleteDialog((PlaylistRemoteEntity) selectedItem);
                 }
             }
@@ -186,7 +211,15 @@ public final class BookmarkFragment extends BaseLocalListFragment<List<PlaylistL
         }
         isLoadingComplete.set(false);
 
-        getMergedOrderedPlaylists(localPlaylistManager, remotePlaylistManager)
+        final Flowable<List<PlaylistLocalItem>> playlists;
+        if (localOnly) {
+            playlists = localPlaylistManager.getPlaylists()
+                    .map(local -> new ArrayList<PlaylistLocalItem>(local));
+        } else {
+            playlists = getMergedOrderedPlaylists(localPlaylistManager, remotePlaylistManager);
+        }
+
+        playlists
                 .onBackpressureLatest()
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(getPlaylistsSubscriber());

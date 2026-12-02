@@ -206,6 +206,34 @@
                         tools:ignore="HardcodedText,RtlHardcoded"
                         tools:text="720p" />
 
+                    <androidx.appcompat.widget.AppCompatImageButton
+                        android:id="@+id/volumeDownButton"
+                        android:layout_width="35dp"
+                        android:layout_height="35dp"
+                        android:layout_marginEnd="4dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:contentDescription="@string/volume_down"
+                        android:focusable="true"
+                        android:padding="6dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_volume_down"
+                        app:tint="@color/white" />
+
+                    <androidx.appcompat.widget.AppCompatImageButton
+                        android:id="@+id/volumeUpButton"
+                        android:layout_width="35dp"
+                        android:layout_height="35dp"
+                        android:layout_marginEnd="8dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:contentDescription="@string/volume_up"
+                        android:focusable="true"
+                        android:padding="6dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_volume_up"
+                        app:tint="@color/white" />
+
                     <org.schabi.newpipe.views.NewPipeTextView
                         android:id="@+id/playbackSpeed"
                         android:layout_width="wrap_content"
@@ -217,6 +245,7 @@
                         android:padding="@dimen/player_main_buttons_padding"
                         android:textColor="@android:color/white"
                         android:textStyle="bold"
+                        android:visibility="gone"
                         tools:ignore="RtlHardcoded,RtlSymmetry"
                         tools:text="1x" />
 
@@ -269,6 +298,7 @@
                         android:padding="@dimen/player_main_buttons_padding"
                         android:scaleType="fitXY"
                         android:src="@drawable/ic_expand_more"
+                        android:visibility="gone"
                         app:tint="@color/white"
                         tools:ignore="RtlHardcoded" />
 
@@ -279,7 +309,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="top"
-                    android:visibility="invisible"
+                    android:visibility="gone"
                     tools:ignore="RtlHardcoded"
                     tools:visibility="visible">
 

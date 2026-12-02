@@ -124,12 +124,6 @@ public final class PlayQueueActivity extends AppCompatActivity
     // Allow to setup visibility of menuItems
     @Override
     public boolean onPrepareOptionsMenu(final Menu m) {
-        if (player != null) {
-            menu.findItem(R.id.action_switch_popup)
-                    .setVisible(!player.popupPlayerSelected());
-            menu.findItem(R.id.action_switch_background)
-                    .setVisible(!player.audioPlayerSelected());
-        }
         return super.onPrepareOptionsMenu(m);
     }
 

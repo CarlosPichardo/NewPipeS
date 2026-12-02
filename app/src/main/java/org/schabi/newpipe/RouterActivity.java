@@ -55,6 +55,7 @@ import org.schabi.newpipe.error.ReCaptchaActivity;
 import org.schabi.newpipe.error.UserAction;
 import org.schabi.newpipe.extractor.Info;
 import org.schabi.newpipe.extractor.NewPipe;
+import org.schabi.newpipe.extractor.ServiceList;
 import org.schabi.newpipe.extractor.StreamingService;
 import org.schabi.newpipe.extractor.StreamingService.LinkType;
 import org.schabi.newpipe.extractor.channel.ChannelInfo;
@@ -71,7 +72,6 @@ import org.schabi.newpipe.player.playqueue.PlayQueue;
 import org.schabi.newpipe.player.playqueue.PlaylistPlayQueue;
 import org.schabi.newpipe.player.playqueue.SinglePlayQueue;
 import org.schabi.newpipe.util.ChannelTabHelper;
-import org.schabi.newpipe.util.Constants;
 import org.schabi.newpipe.util.DeviceUtils;
 import org.schabi.newpipe.util.ExtractorHelper;
 import org.schabi.newpipe.util.NavigationHelper;
@@ -235,7 +235,8 @@ public class RouterActivity extends AppCompatActivity {
                         }
 
                         // return whether the url was found to be supported or not
-                        return currentLinkType != LinkType.NONE;
+                        return currentLinkType == LinkType.STREAM
+                                && currentServiceId == ServiceList.YouTube.getServiceId();
                     } catch (final ExtractionException e) {
                         // this can be reached only when the url is completely unsupported
                         return false;
@@ -517,65 +518,13 @@ public class RouterActivity extends AppCompatActivity {
         final AdapterChoiceItem videoPlayer = new AdapterChoiceItem(
                 getString(R.string.video_player_key), getString(R.string.video_player),
                 R.drawable.ic_play_arrow);
-        final AdapterChoiceItem backgroundPlayer = new AdapterChoiceItem(
-                getString(R.string.background_player_key), getString(R.string.background_player),
-                R.drawable.ic_headset);
-        final AdapterChoiceItem popupPlayer = new AdapterChoiceItem(
-                getString(R.string.popup_player_key), getString(R.string.popup_player),
-                R.drawable.ic_picture_in_picture);
 
         final List<AdapterChoiceItem> returnedItems = new ArrayList<>();
         returnedItems.add(showInfo); // Always present
 
         final var capabilities = service.getServiceInfo().getMediaCapabilities();
-
-        if (linkType == LinkType.STREAM || linkType == LinkType.PLAYLIST) {
-            if (capabilities.contains(VIDEO)) {
-                returnedItems.add(videoPlayer);
-                returnedItems.add(popupPlayer);
-            }
-            if (capabilities.contains(AUDIO)) {
-                returnedItems.add(backgroundPlayer);
-            }
-
-            // Enqueue is only shown if the current queue is not empty.
-            // However, if the playqueue or the player is cleared after this item was chosen and
-            // while the item is extracted, it will automatically fall back to background player.
-            if (PlayerHolder.getInstance().getQueueSize() > 0) {
-                returnedItems.add(new AdapterChoiceItem(getString(R.string.enqueue_key),
-                        getString(R.string.enqueue_stream), R.drawable.ic_add));
-            }
-
-            if (linkType == LinkType.STREAM) {
-                // download is redundant for linkType CHANNEL AND PLAYLIST
-                // (till playlist downloading is not supported )
-                returnedItems.add(new AdapterChoiceItem(getString(R.string.download_key),
-                        getString(R.string.download),
-                        R.drawable.ic_file_download));
-
-                // Add to playlist is not necessary for CHANNEL and PLAYLIST linkType
-                // since those can not be added to a playlist
-                returnedItems.add(new AdapterChoiceItem(getString(R.string.add_to_playlist_key),
-                        getString(R.string.add_to_playlist),
-                        R.drawable.ic_playlist_add));
-            }
-        } else {
-            // LinkType.NONE is never present because it's filtered out before
-            // channels and playlist can be played as they contain a list of videos
-            final SharedPreferences preferences = PreferenceManager
-                    .getDefaultSharedPreferences(this);
-            final boolean isExtVideoEnabled = preferences.getBoolean(
-                    getString(R.string.use_external_video_player_key), false);
-            final boolean isExtAudioEnabled = preferences.getBoolean(
-                    getString(R.string.use_external_audio_player_key), false);
-
-            if (capabilities.contains(VIDEO) && !isExtVideoEnabled) {
-                returnedItems.add(videoPlayer);
-                returnedItems.add(popupPlayer);
-            }
-            if (capabilities.contains(AUDIO) && !isExtAudioEnabled) {
-                returnedItems.add(backgroundPlayer);
-            }
+        if (linkType == LinkType.STREAM && capabilities.contains(VIDEO)) {
+            returnedItems.add(videoPlayer);
         }
 
         return returnedItems;
@@ -599,11 +548,11 @@ public class RouterActivity extends AppCompatActivity {
 
     private void handleText() {
         final String searchString = getIntent().getStringExtra(Intent.EXTRA_TEXT);
-        final int serviceId = getIntent().getIntExtra(Constants.KEY_SERVICE_ID, 0);
         final Intent intent = new Intent(getThemeWrapperContext(), MainActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(intent);
-        NavigationHelper.openSearch(getThemeWrapperContext(), serviceId, searchString);
+        NavigationHelper.openSearch(getThemeWrapperContext(),
+                ServiceList.YouTube.getServiceId(), searchString);
     }
 
     private void handleChoice(final String selectedChoiceKey) {

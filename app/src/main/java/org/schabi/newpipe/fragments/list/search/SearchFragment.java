@@ -61,7 +61,9 @@ import org.schabi.newpipe.extractor.ListExtractor;
 import org.schabi.newpipe.extractor.MetaInfo;
 import org.schabi.newpipe.extractor.NewPipe;
 import org.schabi.newpipe.extractor.Page;
+import org.schabi.newpipe.extractor.ServiceList;
 import org.schabi.newpipe.extractor.StreamingService;
+import org.schabi.newpipe.extractor.exceptions.ExtractionException;
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
 import org.schabi.newpipe.extractor.search.SearchExtractor;
 import org.schabi.newpipe.extractor.search.SearchInfo;
@@ -129,7 +131,7 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
      * be aware of this when implementing an extractor.
      */
     @State
-    String[] contentFilter = new String[0];
+    String[] contentFilter = new String[]{"videos"};
 
     @State
     String sortFilter;
@@ -173,6 +175,7 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
     private View searchToolbarContainer;
     private EditText searchEditText;
     private View searchClear;
+    private View searchLists;
 
     private boolean suggestionsPanelVisible = false;
 
@@ -186,7 +189,8 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
 
     public static SearchFragment getInstance(final int serviceId, final String searchString) {
         final SearchFragment searchFragment = new SearchFragment();
-        searchFragment.setQuery(serviceId, searchString, new String[0], "");
+        searchFragment.setQuery(ServiceList.YouTube.getServiceId(), searchString,
+                new String[]{"videos"}, "");
 
         if (!TextUtils.isEmpty(searchString)) {
             searchFragment.setSearchOnResume();
@@ -229,6 +233,8 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         searchBinding = FragmentSearchBinding.bind(rootView);
         super.onViewCreated(rootView, savedInstanceState);
 
+        serviceId = ServiceList.YouTube.getServiceId();
+        contentFilter = new String[]{"videos"};
         updateService();
         // Add the service name to search string hint
         // to make it more obvious which platform is being searched.
@@ -308,7 +314,9 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
                 disposables);
 
         if (TextUtils.isEmpty(searchString) || wasSearchFocused) {
-            showKeyboardSearch();
+            if (!DeviceUtils.isTv(getContext())) {
+                showKeyboardSearch();
+            }
             showSuggestionsPanel();
         } else {
             hideKeyboardSearch();
@@ -388,6 +396,10 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         searchToolbarContainer = activity.findViewById(R.id.toolbar_search_container);
         searchEditText = searchToolbarContainer.findViewById(R.id.toolbar_search_edit_text);
         searchClear = searchToolbarContainer.findViewById(R.id.toolbar_search_clear);
+        searchLists = searchToolbarContainer.findViewById(R.id.toolbar_search_lists);
+        if (DeviceUtils.isTv(getContext())) {
+            searchEditText.requestFocus();
+        }
     }
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -428,7 +440,9 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         } else {
             if (searchEditText != null) {
                 searchEditText.setText("");
-                showKeyboardSearch();
+                if (!DeviceUtils.isTv(getContext())) {
+                    showKeyboardSearch();
+                }
             }
             hideErrorPanel();
         }
@@ -446,7 +460,7 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         final ActionBar supportActionBar = activity.getSupportActionBar();
         if (supportActionBar != null) {
             supportActionBar.setDisplayShowTitleEnabled(false);
-            supportActionBar.setDisplayHomeAsUpEnabled(true);
+            supportActionBar.setDisplayHomeAsUpEnabled(false);
         }
 
         int itemId = 0;
@@ -459,6 +473,9 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         }
 
         for (final String filter : service.getSearchQHFactory().getAvailableContentFilter()) {
+            if (!"videos".equals(filter)) {
+                continue;
+            }
             if (filter.equals(YoutubeSearchQueryHandlerFactory.MUSIC_SONGS)) {
                 menu.add(2,
                         itemId++,
@@ -559,7 +576,6 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
                 Log.d(TAG, "onClick() called with: v = [" + v + "]");
             }
             if (isSearchEditBlank()) {
-                NavigationHelper.gotoMainFragment(getFM());
                 return;
             }
 
@@ -571,6 +587,27 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         });
 
         TooltipCompat.setTooltipText(searchClear, getString(R.string.clear));
+        TooltipCompat.setTooltipText(searchLists, getString(R.string.playlists));
+        searchLists.setOnClickListener(v ->
+                NavigationHelper.openLocalPlaylistsFragment(getFM()));
+        searchEditText.setOnKeyListener((v, keyCode, event) -> {
+            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+                    && event.getAction() == KeyEvent.ACTION_DOWN
+                    && searchEditText.getSelectionEnd() == searchEditText.getText().length()) {
+                searchLists.requestFocus();
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    return true;
+                }
+                if (event.getAction() == KeyEvent.ACTION_UP) {
+                    showKeyboardSearch();
+                    return true;
+                }
+            }
+            return false;
+        });
 
         searchEditText.setOnClickListener(v -> {
             if (DEBUG) {
@@ -578,9 +615,6 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
             }
             if ((showLocalSuggestions || showRemoteSuggestions) && !isErrorPanelVisible()) {
                 showSuggestionsPanel();
-            }
-            if (DeviceUtils.isTv(getContext())) {
-                showKeyboardSearch();
             }
         });
 
@@ -862,6 +896,11 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         // and open it if possible.
         try {
             final StreamingService streamingService = NewPipe.getServiceByUrl(theSearchString);
+            if (streamingService.getServiceId() != ServiceList.YouTube.getServiceId()
+                    || streamingService.getLinkTypeByUrl(theSearchString)
+                    != StreamingService.LinkType.STREAM) {
+                throw new ExtractionException("Only YouTube video links are supported");
+            }
             showLoading();
             disposables.add(Observable
                     .fromCallable(() -> NavigationHelper.getIntentByLink(activity,

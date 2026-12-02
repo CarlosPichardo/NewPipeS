@@ -578,6 +578,13 @@ public final class NavigationHelper {
                 .commit();
     }
 
+    public static void openLocalPlaylistsFragment(final FragmentManager fragmentManager) {
+        defaultTransaction(fragmentManager)
+                .replace(R.id.fragment_holder, BookmarkFragment.newInstance(true))
+                .addToBackStack(null)
+                .commit();
+    }
+
     public static void openSubscriptionFragment(final FragmentManager fragmentManager) {
         defaultTransaction(fragmentManager)
                 .replace(R.id.fragment_holder, new SubscriptionFragment())

@@ -72,7 +72,6 @@ import org.schabi.newpipe.player.playqueue.PlayQueueItemHolder;
 import org.schabi.newpipe.player.playqueue.PlayQueueItemTouchCallback;
 import org.schabi.newpipe.util.DeviceUtils;
 import org.schabi.newpipe.util.NavigationHelper;
-import org.schabi.newpipe.util.external_communication.KoreUtils;
 import org.schabi.newpipe.util.external_communication.ShareUtils;
 
 import java.util.Collections;
@@ -296,20 +295,21 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         super.setupElementsVisibility();
 
         closeItemsList();
-        showHideKodiButton();
+        binding.playWithKodi.setVisibility(View.GONE);
         binding.fullScreenButton.setVisibility(View.GONE);
         setupScreenRotationButton();
-        binding.resizeTextView.setVisibility(View.VISIBLE);
+        binding.resizeTextView.setVisibility(View.GONE);
         binding.getRoot().findViewById(R.id.metadataView).setVisibility(View.VISIBLE);
-        binding.moreOptionsButton.setVisibility(View.VISIBLE);
+        binding.moreOptionsButton.setVisibility(View.GONE);
         binding.topControls.setOrientation(LinearLayout.VERTICAL);
         binding.primaryControls.getLayoutParams().width = MATCH_PARENT;
-        binding.secondaryControls.setVisibility(View.INVISIBLE);
-        binding.moreOptionsButton.setImageDrawable(AppCompatResources.getDrawable(context,
-                R.drawable.ic_expand_more));
-        binding.share.setVisibility(View.VISIBLE);
-        binding.openInBrowser.setVisibility(View.VISIBLE);
-        binding.switchMute.setVisibility(View.VISIBLE);
+        binding.secondaryControls.setVisibility(View.GONE);
+        binding.share.setVisibility(View.GONE);
+        binding.openInBrowser.setVisibility(View.GONE);
+        binding.switchMute.setVisibility(View.GONE);
+        binding.audioTrackTextView.setVisibility(View.GONE);
+        binding.playbackSpeed.setVisibility(View.GONE);
+        binding.segmentsButton.setVisibility(View.GONE);
         binding.playerCloseButton.setVisibility(isFullscreen ? View.GONE : View.VISIBLE);
         // Top controls have a large minHeight which is allows to drag the player
         // down in fullscreen mode (just larger area to make easy to locate by finger)
@@ -463,15 +463,11 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         }
 
         final boolean showQueue = !playQueue.getStreams().isEmpty();
-        final boolean showSegment = !player.getCurrentStreamInfo()
-                .map(StreamInfo::getStreamSegments)
-                .map(List::isEmpty)
-                .orElse(/*no stream info=*/true);
 
         binding.queueButton.setVisibility(showQueue ? View.VISIBLE : View.GONE);
         binding.queueButton.setAlpha(showQueue ? 1.0f : 0.0f);
-        binding.segmentsButton.setVisibility(showSegment ? View.VISIBLE : View.GONE);
-        binding.segmentsButton.setAlpha(showSegment ? 1.0f : 0.0f);
+        binding.segmentsButton.setVisibility(View.GONE);
+        binding.segmentsButton.setAlpha(0.0f);
     }
 
     @Override
@@ -534,11 +530,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     }
 
     private void showHideKodiButton() {
-        // show kodi button if it supports the current service and it is enabled in settings
-        @Nullable final PlayQueue playQueue = player.getPlayQueue();
-        binding.playWithKodi.setVisibility(playQueue != null && playQueue.getItem() != null
-                && KoreUtils.shouldShowPlayWithKodi(context, playQueue.getItem().getServiceId())
-                ? View.VISIBLE : View.GONE);
+        binding.playWithKodi.setVisibility(View.GONE);
     }
     //endregion
 

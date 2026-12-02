@@ -32,6 +32,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
@@ -74,6 +75,7 @@ import org.schabi.newpipe.ktx.AnimationType;
 import org.schabi.newpipe.player.Player;
 import org.schabi.newpipe.player.gesture.BasePlayerGestureListener;
 import org.schabi.newpipe.player.gesture.DisplayPortion;
+import org.schabi.newpipe.player.helper.AudioReactor;
 import org.schabi.newpipe.player.helper.PlayerHelper;
 import org.schabi.newpipe.player.mediaitem.MediaItemTag;
 import org.schabi.newpipe.player.playback.SurfaceHolderCallback;
@@ -117,6 +119,12 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
 
     protected PlayerBinding binding;
     private final Handler controlsVisibilityHandler = new Handler(Looper.getMainLooper());
+    private final Runnable volumeOverlayHideRunnable = () -> {
+        if (binding != null) {
+            animate(binding.volumeRelativeLayout, false, 200, AnimationType.SCALE_AND_ALPHA,
+                    200, null);
+        }
+    };
     @Nullable
     private SurfaceHolderCallback surfaceHolderCallback;
     boolean surfaceIsSetup = false;
@@ -227,6 +235,8 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         binding.playPauseButton.setOnClickListener(makeOnClickListener(player::playPause));
         binding.playPreviousButton.setOnClickListener(makeOnClickListener(player::playPrevious));
         binding.playNextButton.setOnClickListener(makeOnClickListener(player::playNext));
+        binding.volumeDownButton.setOnClickListener(v -> adjustVolumeByStep(-1));
+        binding.volumeUpButton.setOnClickListener(v -> adjustVolumeByStep(1));
 
         binding.moreOptionsButton.setOnClickListener(
                 makeOnClickListener(this::onMoreOptionsClicked));
@@ -282,6 +292,54 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
                     fastSeekParams.bottomMargin = -v.getPaddingTop();
                 };
         binding.playbackControlRoot.addOnLayoutChangeListener(onLayoutChangeListener);
+
+        binding.getRoot().setOnGenericMotionListener((view, event) -> {
+            final int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_SCROLL
+                    || action == MotionEvent.ACTION_HOVER_MOVE) {
+                final float scroll = event.getAxisValue(MotionEvent.AXIS_VSCROLL);
+                if (scroll != 0f) {
+                    adjustVolumeByScroll(scroll);
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
+    private void adjustVolumeByScroll(final float scroll) {
+        adjustVolumeByStep(scroll > 0f ? 1 : -1);
+    }
+
+    private void adjustVolumeByStep(final int delta) {
+        final AudioReactor audioReactor = player.getAudioReactor();
+        if (audioReactor == null) {
+            return;
+        }
+
+        final int maxVolume = audioReactor.getMaxVolume();
+        final int currentVolume = audioReactor.getVolume();
+        final int newVolume = MathUtils.clamp(currentVolume + delta, 0, maxVolume);
+        audioReactor.setVolume(newVolume);
+        showVolumeOverlay(newVolume, maxVolume);
+    }
+
+    private void showVolumeOverlay(final int volume, final int maxVolume) {
+        final int barMax = binding.volumeProgressBar.getMax();
+        final float volumePercent = maxVolume > 0 ? (float) volume / maxVolume : 0f;
+        binding.volumeProgressBar.setProgress(Math.round(barMax * volumePercent));
+        binding.volumeImageView.setImageDrawable(AppCompatResources.getDrawable(context,
+                volumePercent <= 0f ? R.drawable.ic_volume_off
+                        : volumePercent < 0.25f ? R.drawable.ic_volume_mute
+                        : volumePercent < 0.75f ? R.drawable.ic_volume_down
+                        : R.drawable.ic_volume_up));
+        binding.brightnessRelativeLayout.setVisibility(View.GONE);
+        if (binding.volumeRelativeLayout.getVisibility() != View.VISIBLE) {
+            animate(binding.volumeRelativeLayout, true, 200, AnimationType.SCALE_AND_ALPHA,
+                    0, null);
+        }
+        binding.volumeRelativeLayout.removeCallbacks(volumeOverlayHideRunnable);
+        binding.volumeRelativeLayout.postDelayed(volumeOverlayHideRunnable, 1500);
     }
 
     protected void deinitListeners() {
@@ -294,6 +352,8 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         binding.playbackLiveSync.setOnClickListener(null);
 
         binding.getRoot().setOnTouchListener(null);
+        binding.getRoot().setOnGenericMotionListener(null);
+        binding.volumeRelativeLayout.removeCallbacks(volumeOverlayHideRunnable);
         playerGestureListener = null;
         gestureDetector = null;
 
@@ -303,6 +363,8 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         binding.playPauseButton.setOnClickListener(null);
         binding.playPreviousButton.setOnClickListener(null);
         binding.playNextButton.setOnClickListener(null);
+        binding.volumeDownButton.setOnClickListener(null);
+        binding.volumeUpButton.setOnClickListener(null);
 
         binding.moreOptionsButton.setOnClickListener(null);
         binding.moreOptionsButton.setOnLongClickListener(null);
@@ -1142,7 +1204,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
             }
 
             buildPlaybackSpeedMenu();
-            binding.playbackSpeed.setVisibility(View.VISIBLE);
+            binding.playbackSpeed.setVisibility(View.GONE);
         });
     }
     //endregion
@@ -1202,7 +1264,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         player.getSelectedAudioStream()
                 .ifPresent(s -> binding.audioTrackTextView.setText(
                         Localization.audioTrackName(context, s)));
-        binding.audioTrackTextView.setVisibility(View.VISIBLE);
+        binding.audioTrackTextView.setVisibility(View.GONE);
         audioTrackPopupMenu.setOnMenuItemClickListener(this);
         audioTrackPopupMenu.setOnDismissListener(this);
     }
@@ -1465,8 +1527,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         } else {
             binding.captionTextView.setText(selectedTracks.get().language);
         }
-        binding.captionTextView.setVisibility(
-                availableLanguages.isEmpty() ? View.GONE : View.VISIBLE);
+        binding.captionTextView.setVisibility(View.GONE);
     }
 
     @Override

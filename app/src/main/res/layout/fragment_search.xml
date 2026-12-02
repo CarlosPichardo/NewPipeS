@@ -34,7 +34,7 @@
         android:layout_marginRight="8dp"
         android:background="?attr/separator_color" />
 
-    <androidx.recyclerview.widget.RecyclerView
+    <org.schabi.newpipe.views.NewPipeRecyclerView
         android:id="@+id/items_list"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -92,7 +92,7 @@
         tools:background="@android:color/transparent"
         tools:visibility="visible">
 
-        <androidx.recyclerview.widget.RecyclerView
+        <org.schabi.newpipe.views.NewPipeRecyclerView
             android:id="@+id/suggestions_list"
             android:layout_width="match_parent"
             android:layout_height="match_parent"

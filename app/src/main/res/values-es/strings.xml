@@ -702,6 +702,8 @@
     <string name="right_gesture_control_title">Acción del gesto a la derecha</string>
     <string name="brightness">Brillo</string>
     <string name="volume">Volumen</string>
+    <string name="volume_down">Bajar volumen</string>
+    <string name="volume_up">Subir volumen</string>
     <string name="none">Ninguno</string>
     <string name="left_gesture_control_summary">Elige un gesto para la mitad izquierda de la pantalla del reproductor</string>
     <string name="right_gesture_control_summary">Elige un gesto para la mitad derecha de la pantalla del reproductor</string>
