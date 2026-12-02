@@ -31,13 +31,17 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.WebView;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
@@ -51,6 +55,8 @@ import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentContainerView;
@@ -119,6 +125,13 @@ public class MainActivity extends AppCompatActivity {
     private boolean servicesShown = false;
 
     private BroadcastReceiver broadcastReceiver;
+
+    private boolean mouseBackInProgress;
+    private long lastMouseBackEventTime;
+
+    private static final long MOUSE_BACK_DEBOUNCE_MS = 500;
+    private static final int MOUSE_BACK_BUTTONS =
+            MotionEvent.BUTTON_SECONDARY | MotionEvent.BUTTON_BACK;
 
     private static final int ITEM_ID_SUBSCRIPTIONS = -1;
     private static final int ITEM_ID_FEED = -2;
@@ -568,6 +581,99 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(final KeyEvent event) {
+        // Some devices translate the secondary mouse button into a BACK key event
+        // from the mouse itself.
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK
+                && event.isFromSource(InputDevice.SOURCE_MOUSE)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN
+                    && event.getRepeatCount() == 0) {
+                performMouseBack();
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(final MotionEvent event) {
+        final int action = event.getActionMasked();
+        if ((action == MotionEvent.ACTION_BUTTON_PRESS
+                || action == MotionEvent.ACTION_BUTTON_RELEASE)
+                && (event.getActionButton() & MOUSE_BACK_BUTTONS) != 0) {
+            if (action == MotionEvent.ACTION_BUTTON_PRESS) {
+                performMouseBack();
+            }
+            return true;
+        }
+        return super.dispatchGenericMotionEvent(event);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(final MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN
+                && event.isFromSource(InputDevice.SOURCE_MOUSE)
+                && (event.getButtonState() & MOUSE_BACK_BUTTONS) != 0) {
+            performMouseBack();
+            return true;
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
+    private void performMouseBack() {
+        final long now = SystemClock.uptimeMillis();
+        if (now - lastMouseBackEventTime < MOUSE_BACK_DEBOUNCE_MS) {
+            return;
+        }
+        lastMouseBackEventTime = now;
+        handleBack();
+    }
+
+    private void handleBack() {
+        if (hideImeIfVisible()) {
+            return;
+        }
+
+        final Fragment fragment =
+                getSupportFragmentManager().findFragmentById(R.id.fragment_holder);
+        if (bottomSheetHiddenOrCollapsed()
+                && fragment instanceof SearchFragment
+                && ((SearchFragment) fragment).onMouseBackPressed()) {
+            return;
+        }
+
+        mouseBackInProgress = true;
+        try {
+            onBackPressed();
+        } finally {
+            mouseBackInProgress = false;
+        }
+    }
+
+    private boolean hideImeIfVisible() {
+        final View decorView = getWindow().getDecorView();
+        final WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(decorView);
+        if (insets == null || !insets.isVisible(WindowInsetsCompat.Type.ime())) {
+            return false;
+        }
+
+        final InputMethodManager inputMethodManager =
+                (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (inputMethodManager != null) {
+            inputMethodManager.hideSoftInputFromWindow(decorView.getWindowToken(), 0);
+        }
+        return true;
+    }
+
+    /**
+     * Stops playback and closes the app. Used by the explicit exit button and by BACK at the root.
+     */
+    public void exitApp() {
+        PlayerHolder.getInstance().stopService();
+        finishAndRemoveTask();
+    }
+
+    @Override
     public void onBackPressed() {
         if (DEBUG) {
             Log.d(TAG, "onBackPressed() called");
@@ -609,7 +715,11 @@ public class MainActivity extends AppCompatActivity {
         }
 
         if (getSupportFragmentManager().getBackStackEntryCount() == 1) {
-            finish();
+            if (mouseBackInProgress) {
+                exitApp();
+            } else {
+                finish();
+            }
         } else {
             super.onBackPressed();
         }

@@ -50,6 +50,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.evernote.android.state.State;
 
+import org.schabi.newpipe.MainActivity;
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.databinding.FragmentSearchBinding;
 import org.schabi.newpipe.error.ErrorInfo;
@@ -176,6 +177,7 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
     private EditText searchEditText;
     private View searchClear;
     private View searchLists;
+    private View searchExit;
 
     private boolean suggestionsPanelVisible = false;
 
@@ -397,6 +399,7 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         searchEditText = searchToolbarContainer.findViewById(R.id.toolbar_search_edit_text);
         searchClear = searchToolbarContainer.findViewById(R.id.toolbar_search_clear);
         searchLists = searchToolbarContainer.findViewById(R.id.toolbar_search_lists);
+        searchExit = searchToolbarContainer.findViewById(R.id.toolbar_search_exit);
         if (DeviceUtils.isTv(getContext())) {
             searchEditText.requestFocus();
         }
@@ -588,13 +591,25 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
 
         TooltipCompat.setTooltipText(searchClear, getString(R.string.clear));
         TooltipCompat.setTooltipText(searchLists, getString(R.string.playlists));
+        TooltipCompat.setTooltipText(searchExit, getString(R.string.exit_app));
         searchLists.setOnClickListener(v ->
                 NavigationHelper.openLocalPlaylistsFragment(getFM()));
+        searchExit.setOnClickListener(v -> {
+            if (activity instanceof MainActivity) {
+                ((MainActivity) activity).exitApp();
+            }
+        });
         searchEditText.setOnKeyListener((v, keyCode, event) -> {
             if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
                     && event.getAction() == KeyEvent.ACTION_DOWN
                     && searchEditText.getSelectionEnd() == searchEditText.getText().length()) {
                 searchLists.requestFocus();
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT
+                    && event.getAction() == KeyEvent.ACTION_DOWN
+                    && searchEditText.getSelectionStart() == 0) {
+                searchExit.requestFocus();
                 return true;
             }
             if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
@@ -785,6 +800,26 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
             return true;
         }
         return false;
+    }
+
+    /**
+     * Handles a mouse right-click before the regular back press. Unlike {@link #onBackPressed()},
+     * closes the suggestions panel even when there are no search results yet, without changing the
+     * behavior of the hardware/remote BACK button.
+     *
+     * @return true if the event was consumed
+     */
+    public boolean onMouseBackPressed() {
+        if (!suggestionsPanelVisible) {
+            return false;
+        }
+
+        hideSuggestionsPanel();
+        hideKeyboardSearch();
+        if (!infoListAdapter.getItemsList().isEmpty() && !isLoading.get()) {
+            searchEditText.setText(lastSearchedString);
+        }
+        return true;
     }
 
 

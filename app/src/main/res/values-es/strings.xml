@@ -704,6 +704,7 @@
     <string name="volume">Volumen</string>
     <string name="volume_down">Bajar volumen</string>
     <string name="volume_up">Subir volumen</string>
+    <string name="exit_app">Salir de la app</string>
     <string name="none">Ninguno</string>
     <string name="left_gesture_control_summary">Elige un gesto para la mitad izquierda de la pantalla del reproductor</string>
     <string name="right_gesture_control_summary">Elige un gesto para la mitad derecha de la pantalla del reproductor</string>
