@@ -35,6 +35,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -117,6 +118,7 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
      * to fetch/show the suggestions, in milliseconds.
      */
     private static final int SUGGESTIONS_DEBOUNCE = 120; //ms
+    private static final int MENU_ITEM_CONTENT_VOLUME = 1000;
     private final PublishSubject<String> suggestionPublisher = PublishSubject.create();
 
     @State
@@ -512,6 +514,12 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
         }
         menu.setGroupCheckable(1, true, true);
 
+        final MenuItem contentVolumeItem = menu.add(3, MENU_ITEM_CONTENT_VOLUME, 2,
+                R.string.content_volume_title);
+        contentVolumeItem.setCheckable(true);
+        contentVolumeItem.setChecked(PreferenceManager.getDefaultSharedPreferences(requireContext())
+                .getBoolean(getString(R.string.content_volume_key), false));
+
         restoreFilterChecked(menu, filterItemCheckedId);
     }
 
@@ -526,6 +534,19 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
 
     @Override
     public boolean onOptionsItemSelected(@NonNull final MenuItem item) {
+        if (item.getItemId() == MENU_ITEM_CONTENT_VOLUME) {
+            final boolean enabled = !item.isChecked();
+            item.setChecked(enabled);
+            PreferenceManager.getDefaultSharedPreferences(requireContext())
+                    .edit()
+                    .putBoolean(getString(R.string.content_volume_key), enabled)
+                    .apply();
+            Toast.makeText(requireContext(),
+                    enabled ? R.string.content_volume_enabled : R.string.content_volume_disabled,
+                    Toast.LENGTH_SHORT).show();
+            return true;
+        }
+
         final var filter = Collections.singletonList(menuItemToFilterName.get(item.getItemId()));
         changeContentFilter(item, filter);
         return true;

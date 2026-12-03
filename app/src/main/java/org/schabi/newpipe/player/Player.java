@@ -55,7 +55,6 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.media.AudioManager;
-import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.support.v4.media.session.MediaSessionCompat;
@@ -229,6 +228,13 @@ public final class Player implements PlaybackListener, Listener {
             }
         }
     };
+
+    private final SharedPreferences.OnSharedPreferenceChangeListener
+            contentVolumePrefListener = (sharedPreferences, key) -> {
+                if (getContext().getString(R.string.content_volume_key).equals(key)) {
+                    setContentVolumeEnabled(sharedPreferences.getBoolean(key, false));
+                }
+            };
 
     @NonNull
     private final DefaultTrackSelector trackSelector;
@@ -667,13 +673,13 @@ public final class Player implements PlaybackListener, Listener {
 
         audioReactor = new AudioReactor(context, simpleExoPlayer);
 
-        contentVolumeEnabled = isTclDevice();
+        contentVolumeEnabled = prefs.getBoolean(
+                context.getString(R.string.content_volume_key), false);
+        prefs.registerOnSharedPreferenceChangeListener(contentVolumePrefListener);
         contentVolumeHandler.removeCallbacks(contentVolumePoll);
+        updateContentVolumeGain();
         if (contentVolumeEnabled) {
-            updateContentVolumeGain();
             contentVolumeHandler.postDelayed(contentVolumePoll, CONTENT_VOLUME_POLL_MS);
-        } else {
-            contentVolumeGain = 1.0f;
         }
 
         registerBroadcastReceiver();
@@ -703,6 +709,7 @@ public final class Player implements PlaybackListener, Listener {
         }
         contentVolumeEnabled = false;
         contentVolumeHandler.removeCallbacks(contentVolumePoll);
+        prefs.unregisterOnSharedPreferenceChangeListener(contentVolumePrefListener);
         UIs.call(PlayerUi::destroyPlayer);
 
         if (!exoPlayerIsNull()) {
@@ -1410,16 +1417,26 @@ public final class Player implements PlaybackListener, Listener {
         }
     }
 
+    private void setContentVolumeEnabled(final boolean enabled) {
+        contentVolumeEnabled = enabled;
+        contentVolumeHandler.removeCallbacks(contentVolumePoll);
+        if (enabled) {
+            updateContentVolumeGain();
+            contentVolumeHandler.postDelayed(contentVolumePoll, CONTENT_VOLUME_POLL_MS);
+        } else {
+            contentVolumeGain = 1.0f;
+            if (!isMuted()) {
+                applyContentVolume();
+            }
+        }
+    }
+
     private void applyContentVolume() {
         if (!exoPlayerIsNull()) {
             simpleExoPlayer.setVolume(contentVolumeGain);
         }
     }
 
-    private static boolean isTclDevice() {
-        return "TCL".equalsIgnoreCase(Build.BRAND)
-                || "TCL".equalsIgnoreCase(Build.MANUFACTURER);
-    }
     //endregion
 
 

@@ -120,6 +120,10 @@
     <string name="fragment_feed_title">Novedades</string>
     <string name="resume_on_audio_focus_gain_title">Reanudar reproducción</string>
     <string name="resume_on_audio_focus_gain_summary">Continuar reproduciendo después de las interrupciones (ej. llamadas telefónicas)</string>
+    <string name="content_volume_title">Control de volumen por software</string>
+    <string name="content_volume_summary">Aplica el volumen del sistema al reproductor. Actívalo si la salida óptica (S/PDIF) o AUX tiene volumen fijo; en otras salidas puede atenuar dos veces</string>
+    <string name="content_volume_enabled">Volumen por software activado</string>
+    <string name="content_volume_disabled">Volumen por software desactivado</string>
     <string name="settings_category_downloads_title">Descargar</string>
     <string name="settings_file_charset_title">Caracteres permitidos en los nombres de archivo</string>
     <string name="settings_file_replacement_character_summary">Los caracteres no válidos se reemplazan por este valor</string>
