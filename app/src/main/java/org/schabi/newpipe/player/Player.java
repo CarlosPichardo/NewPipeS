@@ -2047,7 +2047,20 @@ public final class Player implements PlaybackListener, Listener {
     //region Play queue, segments and streams
 
     private void maybeAutoQueueNextStream(@NonNull final StreamInfo info) {
-        if (playQueue == null || playQueue.getIndex() != playQueue.size() - 1
+        if (playQueue == null) {
+            return;
+        }
+
+        if (DEBUG) {
+            Log.d(TAG, "maybeAutoQueueNextStream: index=" + playQueue.getIndex()
+                    + ", size=" + playQueue.size()
+                    + ", related=" + (info.getRelatedItems() == null
+                            ? 0 : info.getRelatedItems().size())
+                    + ", repeat=" + getRepeatMode()
+                    + ", enabled=" + PlayerHelper.isAutoQueueEnabled(context));
+        }
+
+        if (playQueue.getIndex() != playQueue.size() - 1
                 || getRepeatMode() != REPEAT_MODE_OFF
                 || !PlayerHelper.isAutoQueueEnabled(context)) {
             return;
@@ -2056,6 +2069,9 @@ public final class Player implements PlaybackListener, Listener {
         final PlayQueue autoQueue = PlayerHelper.autoQueueOf(info,
                 playQueue.getStreams());
         if (autoQueue != null) {
+            if (DEBUG) {
+                Log.d(TAG, "maybeAutoQueueNextStream: appending " + autoQueue.getItem());
+            }
             playQueue.append(autoQueue.getStreams());
         }
     }

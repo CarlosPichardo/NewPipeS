@@ -232,8 +232,8 @@ public final class PlayerHelper {
     }
 
     public static boolean isAutoQueueEnabled(@NonNull final Context context) {
-        return getPreferences(context)
-                .getBoolean(context.getString(R.string.auto_queue_key), false);
+        // Always continue with a related stream when the current queue ends.
+        return true;
     }
 
     public static boolean isClearingQueueConfirmationRequired(@NonNull final Context context) {

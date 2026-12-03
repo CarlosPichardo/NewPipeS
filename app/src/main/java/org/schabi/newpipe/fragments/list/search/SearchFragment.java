@@ -70,11 +70,13 @@ import org.schabi.newpipe.extractor.search.SearchExtractor;
 import org.schabi.newpipe.extractor.search.SearchInfo;
 import org.schabi.newpipe.extractor.services.peertube.linkHandler.PeertubeSearchQueryHandlerFactory;
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory;
+import org.schabi.newpipe.extractor.stream.StreamInfoItem;
 import org.schabi.newpipe.fragments.BackPressable;
 import org.schabi.newpipe.fragments.list.BaseListFragment;
 import org.schabi.newpipe.ktx.AnimationType;
 import org.schabi.newpipe.ktx.ExceptionUtils;
 import org.schabi.newpipe.local.history.HistoryRecordManager;
+import org.schabi.newpipe.player.playqueue.SinglePlayQueue;
 import org.schabi.newpipe.settings.NewPipeSettings;
 import org.schabi.newpipe.util.Constants;
 import org.schabi.newpipe.util.DeviceUtils;
@@ -1024,6 +1026,36 @@ public class SearchFragment extends BaseListFragment<SearchInfo, ListExtractor.I
     protected void onItemSelected(final InfoItem selectedItem) {
         super.onItemSelected(selectedItem);
         hideKeyboardSearch();
+    }
+
+    @Override
+    protected void onStreamSelected(final StreamInfoItem selectedItem) {
+        onItemSelected(selectedItem);
+
+        final List<StreamInfoItem> streams = new ArrayList<>();
+        int selectedIndex = -1;
+        for (final InfoItem item : infoListAdapter.getItemsList()) {
+            if (item instanceof StreamInfoItem) {
+                final StreamInfoItem stream = (StreamInfoItem) item;
+                if (selectedIndex < 0
+                        && (item == selectedItem
+                                || TextUtils.equals(stream.getUrl(), selectedItem.getUrl()))) {
+                    selectedIndex = streams.size();
+                }
+                streams.add(stream);
+            }
+        }
+
+        final SinglePlayQueue queue;
+        if (selectedIndex >= 0) {
+            queue = new SinglePlayQueue(streams, selectedIndex);
+        } else {
+            queue = new SinglePlayQueue(selectedItem);
+        }
+
+        NavigationHelper.openVideoDetailFragment(requireContext(), getFM(),
+                selectedItem.getServiceId(), selectedItem.getUrl(), selectedItem.getName(),
+                queue, false);
     }
 
     private void onItemError(final Throwable exception) {
